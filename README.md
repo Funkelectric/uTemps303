@@ -125,6 +125,13 @@ acid-loop/
 ├── README.md                       # Feature overview, OLED gallery, pinout & controls
 ├── CHANGELOG.md                    # Release history & memory benchmarks
 ├── FLASHING.md                     # Eurorack VUSB caution & CLI/GUI flashing steps
+├── version.txt                     # Monotonic release version counter
+├── .github/workflows/release.yml   # Automated release packager & GitHub Release CI
+├── flash/
+│   ├── flash.sh                    # macOS / Linux auto-reboot teensy_loader_cli flasher
+│   └── flash.bat / flash.ps1       # Windows 10/11 one-click Teensy 3.2 flasher
+├── scripts/
+│   └── package_release.py          # Cross-platform .zip / .tar.gz / .hex packager
 ├── docs/
 │   └── screenshots/                # Live hardware SH1106 OLED framebuffer PNG captures
 └── src/
@@ -144,6 +151,20 @@ acid-loop/
 
 ---
 
+## Easy Flash (Pre-Built Release — Windows, macOS & Linux)
+
+Download the latest bundle from **[Releases](https://github.com/Funkelectric/acid-loop/releases)** (`acid-loop-vX.Y.Z-win-mac-linux.zip` / `.tar.gz`):
+
+> [!CAUTION]
+> **Always verify your Teensy 3.2 `VUSB` pad status before plugging in USB:**
+> On most µTemps builds, `VUSB` is cut so USB 5V cannot back-power your Eurorack `±12V` rails — keep **Eurorack case power ON** while flashing over USB, and never bridge `VUSB` on a powered rack bus.
+
+- **macOS / Linux:** Extract and run `./flash.sh` (auto-detects USB serial port for 134-baud soft reboot and flashes via `teensy_loader_cli`).
+- **Windows 10/11:** Extract and double-click `flash.bat` (auto-triggers Teensy bootloader over COM or opens Teensy Loader GUI).
+- **GUI Teensy Loader (Win / Mac / Linux):** Open `firmware.hex` in PJRC **Teensy Loader**, click **Auto**, and press the physical **PROGRAM** button on Teensy 3.2.
+
+---
+
 ## Build & Upload (`PlatformIO`)
 
 ```bash
@@ -152,6 +173,9 @@ pio run -t clean && pio run
 
 # Upload to connected µTemps / Teensy 3.2 (keep Eurorack power ON if VUSB trace is cut)
 pio run -t upload
+
+# Build cross-platform release bundle in dist/
+python3 scripts/package_release.py
 ```
 
 See [FLASHING.md](FLASHING.md) for **Teensy Loader GUI** and **`teensy_loader_cli`** instructions.
