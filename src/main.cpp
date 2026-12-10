@@ -90,6 +90,7 @@ static volatile int16_t s_enc_r_delta = 0;
 static volatile bool s_btn_up_short = false;
 static volatile bool s_btn_up_long = false;
 static volatile bool s_btn_l_click = false;
+static volatile bool s_btn_l_long = false;
 static volatile bool s_btn_r_click = false;
 static volatile bool s_drop_held = false;
 static volatile bool s_drop_changed = false;
@@ -97,6 +98,10 @@ static volatile bool s_drop_changed = false;
 static uint32_t s_up_press_ms = 0;
 static bool s_up_holding = false;
 static bool s_up_long_fired = false;
+
+static uint32_t s_l_press_ms = 0;
+static bool s_l_holding = false;
+static bool s_l_long_fired = false;
 
 static volatile uint8_t s_hal_div = 0;
 
@@ -159,9 +164,21 @@ static void FASTRUN ui_timer_isr() {
     s_drop_changed = true;
   }
 
-  // Left & Right encoder clicks
-  if (btn_enc_l.released()) {
-    s_btn_l_click = true;
+  // Left & Right encoder clicks (Hold Left 450 ms toggles Master FX Rack)
+  if (btn_enc_l.just_pressed()) {
+    s_l_holding = true;
+    s_l_long_fired = false;
+    s_l_press_ms = now;
+  } else if (s_l_holding && btn_enc_l.pressed() && !s_l_long_fired) {
+    if (now - s_l_press_ms >= 450UL) {
+      s_l_long_fired = true;
+      s_btn_l_long = true;
+    }
+  } else if (btn_enc_l.released()) {
+    if (s_l_holding && !s_l_long_fired) {
+      s_btn_l_click = true;
+    }
+    s_l_holding = false;
   }
   if (btn_enc_r.released()) {
     s_btn_r_click = true;
@@ -191,10 +208,13 @@ static void handle_serial_cmd() {
       g_engine.setConfig(cfg);
       g_ui.setConfigOpen(false);
     } else if (c == 'M') {
-      g_ui.setConfigScrollCursor(1);
+      g_ui.setConfigScrollCursor(2); // PRESET row highlight
       g_ui.setConfigOpen(true);
     } else if (c == 'N') {
       g_ui.setConfigOpen(false);
+      g_ui.setFxRackOpen(false);
+    } else if (c == 'F') {
+      g_ui.setFxRackOpen(true);
     } else if (c == 'B') {
       g_ui.showToast("MUTATE", 65, 0, 100);
     } else if (c == 'X') {
@@ -216,6 +236,7 @@ static void handle_inputs() {
   const bool up_short = s_btn_up_short;
   const bool up_long = s_btn_up_long;
   const bool l_click = s_btn_l_click;
+  const bool l_long = s_btn_l_long;
   const bool r_click = s_btn_r_click;
   const bool drop_chg = s_drop_changed;
   const bool drop_held = s_drop_held;
@@ -225,6 +246,7 @@ static void handle_inputs() {
   s_btn_up_short = false;
   s_btn_up_long = false;
   s_btn_l_click = false;
+  s_btn_l_long = false;
   s_btn_r_click = false;
   s_drop_changed = false;
   __enable_irq();
@@ -255,15 +277,35 @@ static void handle_inputs() {
     g_storage.markDirty();
   }
 
-  if (r_click) {
-    const bool was_open = g_ui.isConfigOpen();
-    g_ui.toggleConfigOverlay();
-    if (was_open) {
+  if (l_long) {
+    const bool was_fx = g_ui.isFxRackOpen();
+    g_ui.toggleFxRack();
+    if (was_fx) {
       g_storage.markDirty();
     }
   }
 
-  if (g_ui.isConfigOpen()) {
+  if (r_click) {
+    const bool was_modal = g_ui.isConfigOpen() || g_ui.isFxRackOpen();
+    g_ui.toggleConfigOverlay();
+    if (was_modal) {
+      g_storage.markDirty();
+    }
+  }
+
+  if (g_ui.isFxRackOpen()) {
+    if (dr != 0) {
+      g_ui.onFxScroll(dr);
+    }
+    if (dl != 0) {
+      g_ui.onFxAdjust(dl);
+      g_storage.markDirty();
+    }
+    if (l_click) {
+      g_ui.onFxAction();
+      g_storage.markDirty();
+    }
+  } else if (g_ui.isConfigOpen()) {
     if (dr != 0) {
       g_ui.onConfigScroll(dr);
     }

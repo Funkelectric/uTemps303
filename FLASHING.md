@@ -33,6 +33,7 @@ Press the physical **PROGRAM** button on the Teensy 3.2 if HalfKay bootloader is
 ---
 
 ## Quick Verification After Boot
-1. **Boot Splash (`1.4 s`):** OLED displays `ACID-LOOP` · `sarmiento` · `AUDIO BAZAR` · `v2.0.0 · uTEMPS 303`.
-2. **Standalone Audio:** Plug **`Out 4` (`DAC`)** directly into a mixer, audio interface, or VCA/filter — even with no `TR1` clock patched, `SYNC: AUTO` runs the internal groovebox clock at `132 BPM` with TB-303 bass + 808 kick + swung metallic hi-hats.
-3. **Config Menu (`Right Encoder Click`):** Scroll with Right Encoder, adjust with Left Encoder to try all `4` themes (`RAVER`, `HIGHWAY`, `ORBITAL`, `CLUB`), `7` ML-303 presets, or `SYNC` modes (`AUTO` / `EXT TR1` / `INTERNAL` / `PAUSED`).
+1. **Boot Splash (`1.4 s`):** OLED displays `ACID-LOOP` · `sarmiento` · `AUDIO BAZAR` · `v2.1.0 · uTEMPS 303`.
+2. **Standalone Audio:** Plug **`Out 4` (`DAC`)** directly into a mixer, audio interface, or VCA/filter — even with no `TR1` clock patched, `SYNC: AUTO` runs the internal groovebox clock at `132 BPM` with TB-303 bass + 808 kick + swung metallic hi-hats through the Master FX bus.
+3. **Master FX Rack (`Hold Left Encoder 450 ms`):** Jump straight into the 4-slot graphical FX Rack (`DLY`, `VRB`, `DCK`, `DJF`); scroll with Right Encoder, sweep with Left Encoder, tap Left Click for sub-mode / DJ filter kill.
+4. **Config Menu (`Right Encoder Click`):** Scroll with Right Encoder, adjust with Left Encoder to try all `4` themes (`RAVER`, `HIGHWAY`, `ORBITAL`, `CLUB`), `7` ML-303 presets, or `SYNC` modes (`AUTO` / `EXT TR1` / `INTERNAL` / `PAUSED`).

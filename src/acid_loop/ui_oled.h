@@ -17,14 +17,29 @@ public:
   void showBadgeToast(const char *label, const char *status);
 
   bool isConfigOpen() const { return config_open_; }
-  void setConfigOpen(bool open) { config_open_ = open; }
+  void setConfigOpen(bool open) {
+    config_open_ = open;
+    if (open) fx_rack_open_ = false;
+  }
   void setConfigScrollCursor(uint8_t cursor);
   void toggleConfigOverlay();
+
+  bool isFxRackOpen() const { return fx_rack_open_; }
+  void setFxRackOpen(bool open) {
+    fx_rack_open_ = open;
+    if (open) config_open_ = false;
+  }
+  void toggleFxRack();
 
   // Config Overlay controls
   void onConfigScroll(int16_t delta);
   void onConfigAdjust(int16_t delta);
   void onConfigAction(); // Left encoder click inside Config Overlay
+
+  // Master FX Rack controls
+  void onFxScroll(int16_t delta); // Right turn: select pedal (DLY / VRB / DCK / DJF)
+  void onFxAdjust(int16_t delta); // Left turn: adjust parameter
+  void onFxAction();              // Left click: cycle division / room / kill filter
 
   // Call at ~60 FPS from main loop()
   void renderFrame();
@@ -43,15 +58,18 @@ private:
   void drawStepPlayhead(const AcidUiSnapshot &snap, uint8_t *fb);
   void drawFloatingToast(uint32_t now_ms, uint8_t *fb);
   void drawConfigOverlay(const AcidUiSnapshot &snap, uint8_t *fb);
+  void drawFxRack(const AcidUiSnapshot &snap, uint8_t *fb);
   void applyScanlineMelt(uint8_t *fb, int16_t amp_px, uint16_t phase);
   void emitSerialDump(const uint8_t *fb) const;
 
   AcidEngine *engine_ = nullptr;
 
-  // Config modal state
+  // Config & FX Rack modal states
   bool config_open_ = false;
   uint8_t config_cursor_ = 0;
   uint8_t config_scroll_ = 0;
+  bool fx_rack_open_ = false;
+  uint8_t fx_cursor_ = 0; // 0: DLY, 1: VRB, 2: DCK, 3: DJF
   bool dump_requested_ = false;
 
   // Toast HUD state

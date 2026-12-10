@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include "TU_outputs.h"
 #include "acid_types.h"
+#include "master_fx.h"
 
 namespace acid_loop {
 
@@ -61,12 +62,23 @@ public:
   void triggerKick();
   void triggerHat();
   void setSynthParams(uint8_t wave, uint8_t cutoff_pct, uint8_t reso_pct, uint8_t drive_pct);
+  void setFxParams(uint8_t delay_pct,
+                   uint8_t delay_div,
+                   uint8_t reverb_pct,
+                   uint8_t reverb_mode,
+                   uint8_t duck_pct,
+                   uint8_t dj_filter);
+  void setStepPeriodTicks(uint32_t step_ticks_33k);
 
   // Generates one 12-bit DAC sample at kAudioIsrFreq (33.333 kHz)
-  uint16_t processSampleIsr();
+  uint16_t processSampleIsr(bool drop_active = false);
 
   // Telemetry snapshot for 60 FPS OLED visualizers (safe atomic copy from ISR context)
-  void copyScopeAndEnvs(int8_t out_scope[32], uint8_t &out_flt_env, uint8_t &out_kick_env) const;
+  void copyScopeAndEnvs(int8_t out_scope[32],
+                        uint8_t &out_flt_env,
+                        uint8_t &out_kick_env,
+                        uint8_t &out_duck_env,
+                        uint8_t &out_limiter_gr) const;
 
 private:
   const TU::OUTPUTS::CalibrationData *cal_ = nullptr;
@@ -114,6 +126,8 @@ private:
   uint8_t  cutoff_pct_ = 48;
   uint8_t  reso_pct_ = 74;
   uint8_t  drive_pct_ = 35;
+
+  MasterFx master_fx_;
 
   // Scope ring buffer (updated every 24 samples -> ~23 ms window @ 33.333 kHz)
   volatile uint8_t scope_wr_ = 0;

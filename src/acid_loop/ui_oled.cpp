@@ -10,7 +10,8 @@ namespace acid_loop {
 
 namespace {
 
-constexpr uint8_t kConfigItemCount = 13;
+constexpr uint8_t kConfigItemCount = 14;
+constexpr uint8_t kFxSlotCount = 4;
 constexpr uint32_t kToastDurationMs = 1500UL;
 constexpr uint32_t kIdleScreensaverMs = 10000UL;
 
@@ -278,7 +279,7 @@ void UiOled::renderBootSplash(bool capture_serial) {
       for (int16_t dx = 12; dx <= 116; dx += 3) {
         putPixelClipped(fb, dx, 50);
       }
-      const char *ver_txt = "v2.0.0";
+      const char *ver_txt = "v2.1.0";
       const char *hw_txt = "uTEMPS 303";
       const int16_t vw = 6 * 6;
       const int16_t hw = 10 * 6;
@@ -346,7 +347,88 @@ void UiOled::setConfigScrollCursor(uint8_t cursor) {
 }
 
 void UiOled::toggleConfigOverlay() {
+  if (fx_rack_open_) {
+    fx_rack_open_ = false;
+    config_open_ = false;
+    return;
+  }
   config_open_ = !config_open_;
+}
+
+void UiOled::toggleFxRack() {
+  fx_rack_open_ = !fx_rack_open_;
+  if (fx_rack_open_) {
+    config_open_ = false;
+  }
+}
+
+void UiOled::onFxScroll(int16_t delta) {
+  if (!fx_rack_open_ || delta == 0) return;
+  int16_t next = static_cast<int16_t>(fx_cursor_) + (delta > 0 ? 1 : -1);
+  if (next < 0) next = 0;
+  if (next >= kFxSlotCount) next = kFxSlotCount - 1;
+  fx_cursor_ = static_cast<uint8_t>(next);
+}
+
+void UiOled::onFxAdjust(int16_t delta) {
+  if (!fx_rack_open_ || !engine_ || delta == 0) return;
+  AcidConfig cfg = engine_->getConfig();
+  const int16_t step = delta * 4;
+  switch (fx_cursor_) {
+    case 0: { // Tape Delay wet/fb
+      int16_t v = static_cast<int16_t>(cfg.fx_delay) + step;
+      if (v < 0) v = 0;
+      if (v > 100) v = 100;
+      cfg.fx_delay = static_cast<uint8_t>(v);
+      break;
+    }
+    case 1: { // Mutable Reverb wet
+      int16_t v = static_cast<int16_t>(cfg.fx_reverb) + step;
+      if (v < 0) v = 0;
+      if (v > 100) v = 100;
+      cfg.fx_reverb = static_cast<uint8_t>(v);
+      break;
+    }
+    case 2: { // Kick Sidechain Pump
+      int16_t v = static_cast<int16_t>(cfg.fx_duck) + step;
+      if (v < 0) v = 0;
+      if (v > 100) v = 100;
+      cfg.fx_duck = static_cast<uint8_t>(v);
+      break;
+    }
+    case 3: { // DJ Wash Filter (0..100, 50 = FLAT)
+      int16_t v = static_cast<int16_t>(cfg.fx_dj_filter) + delta * 3;
+      if (v < 0) v = 0;
+      if (v > 100) v = 100;
+      cfg.fx_dj_filter = static_cast<uint8_t>(v);
+      break;
+    }
+    default:
+      break;
+  }
+  engine_->setConfig(cfg);
+}
+
+void UiOled::onFxAction() {
+  if (!fx_rack_open_ || !engine_) return;
+  AcidConfig cfg = engine_->getConfig();
+  switch (fx_cursor_) {
+    case 0: // Cycle delay sync division
+      cfg.fx_delay_div = static_cast<uint8_t>((cfg.fx_delay_div + 1U) % DLY_COUNT);
+      break;
+    case 1: // Toggle Chamber / Warehouse space
+      cfg.fx_reverb_mode = (cfg.fx_reverb_mode == VERB_WAREHSE) ? VERB_CHAMBER : VERB_WAREHSE;
+      break;
+    case 2: // Cycle pump presets (0 -> 45 -> 85)
+      cfg.fx_duck = (cfg.fx_duck < 20U) ? 45U : ((cfg.fx_duck < 70U) ? 85U : 0U);
+      break;
+    case 3: // Quick Filter Kill -> FLAT 50!
+      cfg.fx_dj_filter = 50U;
+      break;
+    default:
+      break;
+  }
+  engine_->setConfig(cfg);
 }
 
 void UiOled::onConfigScroll(int16_t delta) {
@@ -365,24 +447,27 @@ void UiOled::onConfigAdjust(int16_t delta) {
   const int16_t step = (delta > 0) ? 1 : -1;
 
   switch (config_cursor_) {
-    case 0: // Theme
+    case 0: // Open Master FX Rack
+      setFxRackOpen(true);
+      return;
+    case 1: // Theme
       cfg.theme = static_cast<uint8_t>((cfg.theme + THEME_COUNT + step) % THEME_COUNT);
       engine_->setConfig(cfg);
       break;
-    case 1: { // Preset (0 = Random Gen, 1..7 = ML-303 Charts)
+    case 2: { // Preset (0 = Random Gen, 1..7 = ML-303 Charts)
       const uint8_t next_preset = static_cast<uint8_t>((cfg.preset + PRESET_COUNT + step) % PRESET_COUNT);
       engine_->loadPreset(next_preset);
       break;
     }
-    case 2: // Scale
+    case 3: // Scale
       cfg.scale = static_cast<uint8_t>((cfg.scale + SCALE_COUNT + step) % SCALE_COUNT);
       engine_->setConfig(cfg);
       break;
-    case 3: // Root
+    case 4: // Root
       cfg.root_note = static_cast<uint8_t>((cfg.root_note + 12 + step) % 12);
       engine_->setConfig(cfg);
       break;
-    case 4: { // Step Length (1..32)
+    case 5: { // Step Length (1..32)
       int16_t v = static_cast<int16_t>(cfg.step_length) + step;
       if (v < 1) v = 1;
       if (v > 32) v = 32;
@@ -390,7 +475,7 @@ void UiOled::onConfigAdjust(int16_t delta) {
       engine_->setConfig(cfg);
       break;
     }
-    case 5: { // Swing
+    case 6: { // Swing
       int16_t v = static_cast<int16_t>(cfg.swing_pct) + delta;
       if (v < 50) v = 50;
       if (v > 70) v = 70;
@@ -398,7 +483,7 @@ void UiOled::onConfigAdjust(int16_t delta) {
       engine_->setConfig(cfg);
       break;
     }
-    case 6: { // Glide ms
+    case 7: { // Glide ms
       int16_t v = static_cast<int16_t>(cfg.glide_ms) + delta * 5;
       if (v < 5) v = 5;
       if (v > 250) v = 250;
@@ -406,7 +491,7 @@ void UiOled::onConfigAdjust(int16_t delta) {
       engine_->setConfig(cfg);
       break;
     }
-    case 7: { // Internal BPM
+    case 8: { // Internal BPM
       int16_t v = static_cast<int16_t>(cfg.internal_bpm) + delta;
       if (v < 60) v = 60;
       if (v > 200) v = 200;
@@ -414,15 +499,15 @@ void UiOled::onConfigAdjust(int16_t delta) {
       engine_->setConfig(cfg);
       break;
     }
-    case 8: // Sync Mode (AUTO / EXT TR1 / INTERNAL / PAUSED)
+    case 9: // Sync Mode (AUTO / EXT TR1 / INTERNAL / PAUSED)
       cfg.sync_mode = static_cast<uint8_t>((cfg.sync_mode + SYNC_COUNT + step) % SYNC_COUNT);
       engine_->setConfig(cfg);
       break;
-    case 9: // Synth Waveform (SAW / SQUARE)
+    case 10: // Synth Waveform (SAW / SQUARE)
       cfg.synth_wave = (cfg.synth_wave == WAVE_SAW) ? WAVE_SQUARE : WAVE_SAW;
       engine_->setConfig(cfg);
       break;
-    case 10: { // Synth Filter Cutoff
+    case 11: { // Synth Filter Cutoff
       int16_t v = static_cast<int16_t>(cfg.synth_cutoff) + delta * 2;
       if (v < 10) v = 10;
       if (v > 100) v = 100;
@@ -430,7 +515,7 @@ void UiOled::onConfigAdjust(int16_t delta) {
       engine_->setConfig(cfg);
       break;
     }
-    case 11: { // Synth Filter Resonance
+    case 12: { // Synth Filter Resonance
       int16_t v = static_cast<int16_t>(cfg.synth_reso) + delta * 2;
       if (v < 10) v = 10;
       if (v > 95) v = 95;
@@ -438,7 +523,7 @@ void UiOled::onConfigAdjust(int16_t delta) {
       engine_->setConfig(cfg);
       break;
     }
-    case 12: { // Synth Overdrive + Sub Weight
+    case 13: { // Synth Overdrive + Sub Weight
       int16_t v = static_cast<int16_t>(cfg.synth_drive) + delta * 5;
       if (v < 0) v = 0;
       if (v > 100) v = 100;
@@ -454,13 +539,18 @@ void UiOled::onConfigAdjust(int16_t delta) {
 void UiOled::onConfigAction() {
   if (!config_open_ || !engine_) return;
 
-  if (config_cursor_ == 1U) {
+  if (config_cursor_ == 0U) {
+    setFxRackOpen(true);
+    return;
+  }
+
+  if (config_cursor_ == 2U) {
     const AcidConfig cfg = engine_->getConfig();
     engine_->loadPreset(cfg.preset);
     return;
   }
 
-  if (config_cursor_ == 8U || config_cursor_ == 9U) {
+  if (config_cursor_ == 9U || config_cursor_ == 10U) {
     onConfigAdjust(1);
   }
 }
@@ -977,7 +1067,7 @@ void UiOled::drawConfigOverlay(const AcidUiSnapshot &snap, uint8_t *fb) {
 
   const AcidConfig cfg = engine_->getConfig();
   static const char *const kItemLabels[kConfigItemCount] = {
-    "THEME", "PRESET", "SCALE", "ROOT", "STEPS", "SWING",
+    "FX RACK", "THEME", "PRESET", "SCALE", "ROOT", "STEPS", "SWING",
     "GLIDE", "BPM", "SYNC", "WAVE", "CUTOFF", "RESO", "DRIVE"
   };
 
@@ -990,49 +1080,52 @@ void UiOled::drawConfigOverlay(const AcidUiSnapshot &snap, uint8_t *fb) {
     char val_buf[16];
     switch (idx) {
       case 0:
+        strcpy(val_buf, "[OPEN]");
+        break;
+      case 1:
         if (cfg.theme == THEME_MELTING_RAVER) strcpy(val_buf, "RAVER");
         else if (cfg.theme == THEME_CYBER_HIGHWAY) strcpy(val_buf, "HIGHWAY");
         else if (cfg.theme == THEME_ORBITAL_PULSE) strcpy(val_buf, "ORBITAL");
         else strcpy(val_buf, "CLUB");
         break;
-      case 1:
+      case 2:
         strncpy(val_buf, AcidEngine::presetName(cfg.preset), sizeof(val_buf) - 1);
         val_buf[sizeof(val_buf) - 1] = '\0';
         break;
-      case 2:
+      case 3:
         strncpy(val_buf, AcidEngine::scaleName(cfg.scale), sizeof(val_buf) - 1);
         val_buf[sizeof(val_buf) - 1] = '\0';
         break;
-      case 3:
+      case 4:
         strncpy(val_buf, AcidEngine::rootName(cfg.root_note), sizeof(val_buf) - 1);
         val_buf[sizeof(val_buf) - 1] = '\0';
         break;
-      case 4:
+      case 5:
         formatUIntSuffix(val_buf, sizeof(val_buf), cfg.step_length, nullptr);
         break;
-      case 5:
+      case 6:
         formatUIntSuffix(val_buf, sizeof(val_buf), cfg.swing_pct, "%");
         break;
-      case 6:
+      case 7:
         formatUIntSuffix(val_buf, sizeof(val_buf), cfg.glide_ms, "ms");
         break;
-      case 7:
+      case 8:
         formatUIntSuffix(val_buf, sizeof(val_buf), cfg.internal_bpm, nullptr);
         break;
-      case 8:
+      case 9:
         strncpy(val_buf, AcidEngine::syncModeName(cfg.sync_mode), sizeof(val_buf) - 1);
         val_buf[sizeof(val_buf) - 1] = '\0';
         break;
-      case 9:
+      case 10:
         strcpy(val_buf, (cfg.synth_wave == WAVE_SQUARE) ? "SQUARE" : "SAW");
         break;
-      case 10:
+      case 11:
         formatUIntSuffix(val_buf, sizeof(val_buf), cfg.synth_cutoff, "%");
         break;
-      case 11:
+      case 12:
         formatUIntSuffix(val_buf, sizeof(val_buf), cfg.synth_reso, "%");
         break;
-      case 12:
+      case 13:
         formatUIntSuffix(val_buf, sizeof(val_buf), cfg.synth_drive, "%");
         break;
       default:
@@ -1054,6 +1147,136 @@ void UiOled::drawConfigOverlay(const AcidUiSnapshot &snap, uint8_t *fb) {
   graphics.drawRect(119, thumb_y, 3, 7);
 
   graphics.drawStr(10, 52, "R:SEL L:VAL [R]:OK");
+}
+
+void UiOled::drawFxRack(const AcidUiSnapshot &snap, uint8_t *fb) {
+  if (!fx_rack_open_ || !engine_) return;
+  const AcidConfig cfg = engine_->getConfig();
+
+  // Full studio dark rack background
+  graphics.Begin(fb, true);
+
+  // Top M3 Studio Header Capsule (y = 1..10)
+  graphics.drawStr(5, 2, "MASTER FX");
+  static const char *const kDlyDivStr[DLY_COUNT] = { "3/16", "1/8", "1/4" };
+  const char *right_tag = "L:MOD";
+  if (snap.limiter_gr_8 > 30U) {
+    right_tag = "LIMIT!";
+  } else if (fx_cursor_ == 0U) {
+    right_tag = kDlyDivStr[cfg.fx_delay_div < DLY_COUNT ? cfg.fx_delay_div : 0U];
+  } else if (fx_cursor_ == 1U) {
+    right_tag = (cfg.fx_reverb_mode == VERB_WAREHSE) ? "WRHSE" : "CHMBR";
+  } else if (fx_cursor_ == 2U) {
+    right_tag = "PUMP";
+  } else {
+    right_tag = (cfg.fx_dj_filter < 48U) ? "LPF" : ((cfg.fx_dj_filter > 52U) ? "HPF" : "FLAT");
+  }
+  graphics.setPrintPos(123, 2);
+  graphics.print_right(right_tag);
+  graphics.invertRect(2, 1, 124, 10);
+
+  // 4 Side-by-Side Animated Graphical FX Pedals (27px wide each)
+  static const char *const kTags[kFxSlotCount] = { "DLY", "VRB", "DCK", "DJF" };
+  for (uint8_t i = 0; i < kFxSlotCount; ++i) {
+    const int16_t cx_box = 2 + static_cast<int16_t>(i) * 28;
+    const int16_t mid_x = cx_box + 13;
+    const bool sel = (i == fx_cursor_);
+
+    drawRoundedBox(fb, cx_box, 13, 27, 46, true);
+    if (sel) {
+      // Double concentric frame + inverted top pedal pill for instant M3 clarity
+      graphics.drawStr(cx_box + 5, 15, kTags[i]);
+      graphics.invertRect(cx_box + 2, 14, 23, 9);
+    } else {
+      graphics.drawStr(cx_box + 5, 15, kTags[i]);
+      graphics.drawHLine(cx_box + 2, 23, 23);
+    }
+
+    char val_str[6];
+    if (i == 0U) {
+      // Slot 0: Animated Twin Tape Reel (rotates when delay > 0%)
+      const int16_t r_y = 33;
+      drawCircleClipped(fb, mid_x - 5, r_y, 4);
+      drawCircleClipped(fb, mid_x + 5, r_y, 4);
+      if (cfg.fx_delay > 0U) {
+        const uint8_t rot = static_cast<uint8_t>((phase_a_ >> 2) + (cfg.fx_delay >> 2));
+        const int16_t dx1 = (cosLut(rot) * 3) >> 8;
+        const int16_t dy1 = (sinLut(rot) * 3) >> 8;
+        drawLineClipped(fb, mid_x - 5, r_y, mid_x - 5 + dx1, r_y + dy1);
+        drawLineClipped(fb, mid_x + 5, r_y, mid_x + 5 - dx1, r_y - dy1);
+      } else {
+        putPixelClipped(fb, mid_x - 5, r_y);
+        putPixelClipped(fb, mid_x + 5, r_y);
+      }
+      graphics.drawHLine(mid_x - 5, r_y + 4, 11); // tape ribbon
+      formatUIntSuffix(val_str, sizeof(val_str), cfg.fx_delay, "%");
+    } else if (i == 1U) {
+      // Slot 1: Mutable Expanding Acoustic Rings / Room Tank
+      const int16_t r_y = 33;
+      const int16_t pulse = static_cast<int16_t>(snap.flt_env_8 >> 6);
+      const int16_t r_max = 2 + ((static_cast<int16_t>(cfg.fx_reverb) * 6) / 100);
+      fillCircleClipped(fb, mid_x, r_y, 1);
+      if (cfg.fx_reverb > 0U) {
+        drawCircleClipped(fb, mid_x, r_y, 3 + (pulse >> 1));
+        if (cfg.fx_reverb_mode == VERB_WAREHSE && r_max >= 5) {
+          drawCircleClipped(fb, mid_x, r_y, r_max + pulse);
+        }
+      }
+      formatUIntSuffix(val_str, sizeof(val_str), cfg.fx_reverb, "%");
+    } else if (i == 2U) {
+      // Slot 2: Sidechain Ducking Pump Curve (squishes live on Kick!)
+      const int16_t duck_drop = (static_cast<int16_t>(snap.duck_env_8) * 7) >> 8;
+      const int16_t top_y = 28 + duck_drop;
+      graphics.drawHLine(cx_box + 4, 40, 19);
+      graphics.drawRect(cx_box + 5, top_y, 17, 40 - top_y);
+      if (cfg.fx_duck > 0U && duck_drop > 0) {
+        drawLineClipped(fb, cx_box + 5, 28, cx_box + 10, top_y);
+      }
+      formatUIntSuffix(val_str, sizeof(val_str), cfg.fx_duck, "%");
+    } else {
+      // Slot 3: DJ Bipolar Wash Knob (LPF <- 50 FLAT -> HPF)
+      const int16_t k_y = 33;
+      drawCircleClipped(fb, mid_x, k_y, 7);
+      // Angle: val 0 -> 160 (bottom-left), val 50 -> 192 (straight up), val 100 -> 224 (wait: 0 is right in cos/sin!)
+      // Use upper semicircle: left = 152, top = 192, right = 232 (64 + 128 = 192 = -sin = up!)
+      const uint8_t ang = static_cast<uint8_t>(144 + ((static_cast<uint16_t>(cfg.fx_dj_filter) * 96U) / 100U));
+      const int16_t nx = mid_x + ((cosLut(ang) * 6) >> 8);
+      const int16_t ny = k_y + ((sinLut(ang) * 6) >> 8);
+      drawLineClipped(fb, mid_x, k_y, nx, ny);
+      if (cfg.fx_dj_filter < 48U) {
+        val_str[0] = 'L';
+        formatUIntSuffix(val_str + 1, sizeof(val_str) - 1, 48U - cfg.fx_dj_filter, nullptr);
+      } else if (cfg.fx_dj_filter > 52U) {
+        val_str[0] = 'H';
+        formatUIntSuffix(val_str + 1, sizeof(val_str) - 1, cfg.fx_dj_filter - 52U, nullptr);
+      } else {
+        strcpy(val_str, "FLT");
+      }
+    }
+
+    // Centered numeric readout inside card bottom
+    const int16_t tw = static_cast<int16_t>(strlen(val_str)) * 6;
+    graphics.drawStr(mid_x - (tw >> 1), 49, val_str);
+  }
+
+  // Far-Right Master Output & Limiter GR Strip Meter (x = 116..125, y = 13..58)
+  drawRoundedBox(fb, 115, 13, 11, 46, true);
+  int16_t peak_s = 0;
+  for (uint8_t i = 0; i < 32U; ++i) {
+    const int16_t a = abs(static_cast<int16_t>(snap.scope_samples[i]));
+    if (a > peak_s) peak_s = a;
+  }
+  const int16_t bar_h = (peak_s * 40) >> 6; // 0..40 px
+  if (bar_h > 0) {
+    graphics.drawRect(118, 56 - (bar_h > 40 ? 40 : bar_h), 5, (bar_h > 40 ? 40 : bar_h));
+  }
+  // Top-down Gain Reduction tick when Bogaudio Limiter catches peaks
+  const int16_t gr_h = (static_cast<int16_t>(snap.limiter_gr_8) * 18) >> 8;
+  if (gr_h > 0) {
+    graphics.invertRect(118, 16, 5, gr_h);
+  }
+
+  drawStepPlayhead(snap, fb);
 }
 
 void UiOled::renderFrame() {
@@ -1092,7 +1315,9 @@ void UiOled::renderFrame() {
 
   drawStepPlayhead(snap, fb);
 
-  if (config_open_) {
+  if (fx_rack_open_) {
+    drawFxRack(snap, fb);
+  } else if (config_open_) {
     drawConfigOverlay(snap, fb);
   } else {
     drawFloatingToast(now_ms, fb);

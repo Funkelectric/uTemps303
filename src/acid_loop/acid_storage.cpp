@@ -35,6 +35,12 @@ AcidConfig AcidStorage::defaultConfig() {
   cfg.synth_cutoff = 48;
   cfg.synth_reso = 76;
   cfg.synth_drive = 35;
+  cfg.fx_delay = 28;
+  cfg.fx_delay_div = DLY_3_16;
+  cfg.fx_reverb = 22;
+  cfg.fx_reverb_mode = VERB_WAREHSE;
+  cfg.fx_duck = 45;
+  cfg.fx_dj_filter = 50;
   return cfg;
 }
 

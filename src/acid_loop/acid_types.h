@@ -66,6 +66,19 @@ struct AcidStep {
   void setLocked(bool v) { if (v) flags |= kFlagLocked; else flags &= ~kFlagLocked; }
 };
 
+enum DelayDivision : uint8_t {
+  DLY_3_16 = 0, // Dotted 8th (3 steps)
+  DLY_1_8  = 1, // Straight 8th (2 steps)
+  DLY_1_4  = 2, // Quarter note (4 steps)
+  DLY_COUNT = 3
+};
+
+enum ReverbMode : uint8_t {
+  VERB_CHAMBER = 0, // Tight punchy room
+  VERB_WAREHSE = 1, // Long dark Berlin warehouse tail
+  VERB_COUNT = 2
+};
+
 struct AcidConfig {
   uint8_t theme;
   uint8_t preset;         // 0 = Random Gen, 1..7 = ML-303 Presets
@@ -84,6 +97,13 @@ struct AcidConfig {
   uint8_t synth_cutoff;   // 10..100%
   uint8_t synth_reso;     // 10..95%
   uint8_t synth_drive;    // 0..100% (303 distortion + sub weight)
+  // Master FX Rack params
+  uint8_t fx_delay;       // 0..100% (Tape Delay wet/feedback)
+  uint8_t fx_delay_div;   // DelayDivision (3/16, 1/8, 1/4)
+  uint8_t fx_reverb;      // 0..100% (Mutable Dattorro Reverb mix)
+  uint8_t fx_reverb_mode; // ReverbMode (CHAMBER, WAREHSE)
+  uint8_t fx_duck;        // 0..100% (Kick Sidechain pump depth)
+  uint8_t fx_dj_filter;   // 0..100 (0..47 LPF, 48..52 FLAT, 53..100 HPF)
 };
 
 struct AcidUiSnapshot {
@@ -104,6 +124,8 @@ struct AcidUiSnapshot {
   uint8_t current_gate;
   uint8_t flt_env_8;        // 0..255 filter sweep level for OLED reactivity
   uint8_t kick_env_8;       // 0..255 kick thump level for OLED reactivity
+  uint8_t duck_env_8;       // 0..255 sidechain ducking gain reduction
+  uint8_t limiter_gr_8;     // 0..255 master limiter activity for FX rack HUD
   uint16_t step_period_ms;
   uint32_t step_counter;
   uint32_t kick_counter;

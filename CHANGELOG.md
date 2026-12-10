@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.1.0] — 2026-12-10
+
+**Memory (`teensy31`):** `44,316 / 65,536 B` RAM (**67.6%**) · `78,200 / 262,144 B` Flash (**29.8%**)
+
+### Added
+- **Dedicated Master FX Section (`src/acid_loop/master_fx.h/.cpp`):**
+  - Interleaved on odd `30 µs` ticks (`16.666 kHz` FX tank) opposite even-tick `SH1106` SPI DMA:
+  - **Tempo-Synced Dub Tape Delay (`DLY`):** `8,192`-sample interpolated ring buffer (`16 KB` RAM), `3/16` dotted / `1/8` / `1/4` sync divisions tracking live internal/external BPM, BBD low-pass warmth, and soft saturation in feedback.
+  - **Mutable-Inspired Dattorro Diffusion Reverb (`VRB`):** Compact `5,120`-sample fixed-point Griesinger tank (`~10 KB` RAM, `4` input allpasses + twin LFO-modulated `2AP+Delay` feedback loops; selectable `CHAMBER` and `WAREHSE` spaces).
+  - **Kick Sidechain Ducker (`DCK`):** Triggered cleanly by `AcidSynth::triggerKick()` (`~1.5 ms` attack, `~123 ms` release) to pump Bass + FX tails underneath the 808 kick.
+  - **DJ Wash Filter & Bogaudio-Style Bus Limiter (`DJF`):** Bipolar `SVF` wash (`LPF ← 50 FLAT → HPF`, auto-sweeping upward as an HPF riser during `▼ DROP` mode) followed by a peak-following soft-knee limiter + Zavalishin/Bogaudio tape clipper.
+- **Tactile Master FX Rack UI (`UiOled::drawFxRack`, `docs/screenshots/09_fx_rack.png`):**
+  - Accessible instantaneously via **Hold Left Encoder (`450 ms`)** or Row `0` (`FX RACK [OPEN]`) in the Config Overlay.
+  - Displays `4` live graphical FX cards side-by-side (`DLY` spinning twin tape reel, `VRB` expanding acoustic rings, `DCK` kick-squishing curve, `DJF` bipolar rotary dial) plus a vertical output & `LIMIT` gain-reduction meter on the right edge.
+  - Short **Left Encoder Click** inside FX Rack cycles `DLY` sync division (`3/16 ↔ 1/8 ↔ 1/4`), toggles `VRB` room (`WRHSE ↔ CHMBR`), cycles pump depth (`0/45/85%`), or instantly snaps `DJF` back to `FLAT`.
+- **EEPROM Persistence (`'ACI5'`):** Saves all Master FX parameters alongside pattern & sequencer settings.
+
+---
+
 ## [2.0.0] — 2026-12-10
 
 **Memory (`teensy31`):** `15,348 / 65,536 B` RAM (**23.4%**) · `46,072 / 262,144 B` Flash (**17.6%**)

@@ -266,6 +266,7 @@ void AcidSynth::init(const TU::OUTPUTS::CalibrationData *cal) {
   cutoff_pct_ = 48;
   reso_pct_ = 74;
   drive_pct_ = 35;
+  master_fx_.init();
 
   scope_wr_ = 0;
   scope_decim_ = 0;
@@ -277,6 +278,19 @@ void AcidSynth::setSynthParams(uint8_t wave, uint8_t cutoff_pct, uint8_t reso_pc
   cutoff_pct_ = cutoff_pct;
   reso_pct_ = reso_pct;
   drive_pct_ = drive_pct;
+}
+
+void AcidSynth::setFxParams(uint8_t delay_pct,
+                            uint8_t delay_div,
+                            uint8_t reverb_pct,
+                            uint8_t reverb_mode,
+                            uint8_t duck_pct,
+                            uint8_t dj_filter) {
+  master_fx_.setParams(delay_pct, delay_div, reverb_pct, reverb_mode, duck_pct, dj_filter);
+}
+
+void AcidSynth::setStepPeriodTicks(uint32_t step_ticks_33k) {
+  master_fx_.setStepPeriodTicks(step_ticks_33k);
 }
 
 void AcidSynth::triggerBass(int16_t semitones, bool slide, bool accent, uint16_t glide_ms) {
@@ -318,13 +332,18 @@ void AcidSynth::triggerKick() {
   bd_pulse_down_.trigger(static_cast<int32_t>(-19662 * 0.72f));
   bd_attack_fm_.trigger(19000);
   bd_env_peak_ = 255;
+  master_fx_.onKickTrigger();
 }
 
 void AcidSynth::triggerHat() {
   hh_vca_env_.trigger(32768 * 15);
 }
 
-void AcidSynth::copyScopeAndEnvs(int8_t out_scope[32], uint8_t &out_flt_env, uint8_t &out_kick_env) const {
+void AcidSynth::copyScopeAndEnvs(int8_t out_scope[32],
+                                 uint8_t &out_flt_env,
+                                 uint8_t &out_kick_env,
+                                 uint8_t &out_duck_env,
+                                 uint8_t &out_limiter_gr) const {
   const uint8_t wr = scope_wr_;
   for (uint8_t i = 0; i < 32; ++i) {
     out_scope[i] = scope_ring_[(wr + i) & 31U];
@@ -334,9 +353,11 @@ void AcidSynth::copyScopeAndEnvs(int8_t out_scope[32], uint8_t &out_flt_env, uin
   if (fe > 255) fe = 255;
   out_flt_env = static_cast<uint8_t>(fe);
   out_kick_env = static_cast<uint8_t>(bd_env_peak_);
+  out_duck_env = master_fx_.duckEnv8();
+  out_limiter_gr = master_fx_.limiterGr8();
 }
 
-uint16_t FASTRUN AcidSynth::processSampleIsr() {
+uint16_t FASTRUN AcidSynth::processSampleIsr(bool drop_active) {
   // 1. Pitch portamento for bass & sub oscillators
   if (bass_sliding_) {
     const int32_t diff = static_cast<int32_t>(bass_target_inc_q16_) - static_cast<int32_t>(bass_inc_q16_);
@@ -482,9 +503,10 @@ uint16_t FASTRUN AcidSynth::processSampleIsr() {
     hh_out = clipQ15(hh_out) >> 2; // crisp balanced mix level
   }
 
-  // 7. Master Mix + Soft Limit + Scope Capture + 12-bit DAC
-  int32_t mix = ((bass_out * 3) >> 2) + ((kick_out * 3) >> 2) + hh_out;
-  mix = softLimitQ15(mix);
+  // 7. Master FX Bus (Mutable Reverb + Synced Tape Delay + Kick Sidechain + DJ Filter + Limiter)
+  const int32_t bass_bus = (bass_out * 3) >> 2;
+  const int32_t drum_bus = ((kick_out * 3) >> 2) + hh_out;
+  int32_t mix = master_fx_.processIsr(bass_bus, drum_bus, drop_active);
 
   if (++scope_decim_ >= 24U) {
     scope_decim_ = 0;
