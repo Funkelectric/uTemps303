@@ -79,6 +79,21 @@ enum ReverbMode : uint8_t {
   VERB_COUNT = 2
 };
 
+enum FxBlock : uint8_t {
+  FX_BLK_DLY = 0,
+  FX_BLK_VRB = 1,
+  FX_BLK_DCK = 2,
+  FX_BLK_DJF = 3
+};
+
+enum FxRouting : uint8_t {
+  FX_ROUTE_MASTER   = 0, // DLY -> VRB -> DCK -> DJF (Master bus wash)
+  FX_ROUTE_PRE_DJF  = 1, // DJF -> DLY -> VRB -> DCK (Filter sweeps into Delay/Verb tails)
+  FX_ROUTE_VRB_DLY  = 2, // VRB -> DLY -> DCK -> DJF (Reverb cloud into Dub Delay)
+  FX_ROUTE_DRY_PUMP = 3, // DCK -> DLY -> VRB -> DJF (Sidechain pumps dry bass, smooth FX tails)
+  FX_ROUTE_COUNT    = 4
+};
+
 struct AcidConfig {
   uint8_t theme;
   uint8_t preset;         // 0 = Random Gen, 1..7 = ML-303 Presets
@@ -104,6 +119,7 @@ struct AcidConfig {
   uint8_t fx_reverb_mode; // ReverbMode (CHAMBER, WAREHSE)
   uint8_t fx_duck;        // 0..100% (Kick Sidechain pump depth)
   uint8_t fx_dj_filter;   // 0..100 (0..47 LPF, 48..52 FLAT, 53..100 HPF)
+  uint8_t fx_routing;     // FxRouting curated signal chain
 };
 
 struct AcidUiSnapshot {

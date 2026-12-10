@@ -212,7 +212,7 @@ static void handle_serial_cmd() {
       g_engine.setConfig(cfg);
       g_ui.setConfigOpen(false);
     } else if (c == 'M') {
-      g_ui.setConfigScrollCursor(2); // PRESET row highlight
+      g_ui.setConfigScrollCursor(3); // PRESET row highlight
       g_ui.setConfigOpen(true);
     } else if (c == 'N') {
       g_ui.setConfigOpen(false);

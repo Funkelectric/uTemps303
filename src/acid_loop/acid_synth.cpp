@@ -285,8 +285,9 @@ void AcidSynth::setFxParams(uint8_t delay_pct,
                             uint8_t reverb_pct,
                             uint8_t reverb_mode,
                             uint8_t duck_pct,
-                            uint8_t dj_filter) {
-  master_fx_.setParams(delay_pct, delay_div, reverb_pct, reverb_mode, duck_pct, dj_filter);
+                            uint8_t dj_filter,
+                            uint8_t fx_routing) {
+  master_fx_.setParams(delay_pct, delay_div, reverb_pct, reverb_mode, duck_pct, dj_filter, fx_routing);
 }
 
 void AcidSynth::setStepPeriodTicks(uint32_t step_ticks_33k) {

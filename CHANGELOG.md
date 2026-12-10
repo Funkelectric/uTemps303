@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.2.0] — 2026-12-10
+
+**Memory (`teensy31`):** `44,660 / 65,536 B` RAM (**68.1%**) · `78,992 / 262,144 B` Flash (**30.1%**)
+
+### Added
+- **Curated Master FX Chain Routing (`FxRouting` in `acid_types.h`, `master_fx.h/.cpp`, `ui_oled.cpp`):**
+  - Added `FX CHAIN` row (`CONFIG` Row `1`, right below `FX RACK`) with `4` selectable signal paths:
+    1. **`MASTER`** (`DLY → VRB → DCK → DJF`): Classic master bus wash.
+    2. **`PRE-FLT`** (`DJF → DLY → VRB → DCK`): DJ filter sweeps the 303 dry voice into Delay + Reverb tails while keeping the kick dry.
+    3. **`VRB>DLY`** (`VRB → DLY → DCK → DJF`): Diffusion reverb cloud feeding rhythmic Dub Tape Delay echoes.
+    4. **`PUMP>FX`** (`DCK → DLY → VRB → DJF`): Sidechain ducks the dry bass before Delay + Reverb so FX tails stay smooth.
+  - **Dynamic FX Rack Card Reordering:** `UiOled::drawFxRack()` renders and maps the `4` FX cards left-to-right to match the active signal chain and displays the active routing in the header capsule (`MASTER FX`, `FX:PREFLT`, `FX:VRB>DL`, `FX:PUMP>F`).
+  - **EEPROM Persistence (`'ACI6'`):** Bumped `AcidPersistData::FOURCC` in `acid_storage.h` to persist `fx_routing` cleanly.
+
+---
+
 ## [2.1.1] — 2026-12-10
 
 **Memory (`teensy31`):** `44,348 / 65,536 B` RAM (**67.7%**) · `78,296 / 262,144 B` Flash (**29.9%**)

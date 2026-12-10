@@ -117,6 +117,7 @@ void AcidEngine::init(const TU::OUTPUTS::CalibrationData *cal, const AcidConfig 
   if (config_.fx_reverb_mode >= VERB_COUNT) config_.fx_reverb_mode = VERB_WAREHSE;
   if (config_.fx_duck > 100) config_.fx_duck = 45;
   if (config_.fx_dj_filter > 100) config_.fx_dj_filter = 50;
+  if (config_.fx_routing >= FX_ROUTE_COUNT) config_.fx_routing = FX_ROUTE_MASTER;
 
   // Seed PRNG from analog noise + micros
   rng_state_ = 0xA3C1D303UL ^ micros() ^ (TU::ADC::raw_value(ADC_CHANNEL_1) << 8) ^
@@ -126,7 +127,8 @@ void AcidEngine::init(const TU::OUTPUTS::CalibrationData *cal, const AcidConfig 
   synth_.init(cal);
   synth_.setSynthParams(config_.synth_wave, config_.synth_cutoff, config_.synth_reso, config_.synth_drive);
   synth_.setFxParams(config_.fx_delay, config_.fx_delay_div, config_.fx_reverb,
-                     config_.fx_reverb_mode, config_.fx_duck, config_.fx_dj_filter);
+                     config_.fx_reverb_mode, config_.fx_duck, config_.fx_dj_filter,
+                     config_.fx_routing);
   outputs_.init();
   prev_gate_active_ = false;
   cv_scan_div_ = 0;
@@ -312,9 +314,11 @@ void AcidEngine::setConfig(const AcidConfig &cfg) {
   if (config_.fx_reverb_mode >= VERB_COUNT) config_.fx_reverb_mode = VERB_WAREHSE;
   if (config_.fx_duck > 100) config_.fx_duck = 45;
   if (config_.fx_dj_filter > 100) config_.fx_dj_filter = 50;
+  if (config_.fx_routing >= FX_ROUTE_COUNT) config_.fx_routing = FX_ROUTE_MASTER;
   synth_.setSynthParams(config_.synth_wave, config_.synth_cutoff, config_.synth_reso, config_.synth_drive);
   synth_.setFxParams(config_.fx_delay, config_.fx_delay_div, config_.fx_reverb,
-                     config_.fx_reverb_mode, config_.fx_duck, config_.fx_dj_filter);
+                     config_.fx_reverb_mode, config_.fx_duck, config_.fx_dj_filter,
+                     config_.fx_routing);
   synth_.setStepPeriodTicks(step_period_ticks_);
   if (config_.sync_mode == SYNC_PAUSED) {
     synth_.releaseBass();

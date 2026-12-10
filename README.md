@@ -54,6 +54,7 @@ All synthesis runs in pure fixed-point DSP inside a deterministic **`30 µs` (`3
   - **`VRB` — Mutable-Inspired Dattorro Diffusion Reverb:** Compact `5,120`-sample Griesinger topology (`~10 KB`, `4` input allpasses + twin LFO-modulated `2AP+Delay` feedback loops with high-frequency damping; `WAREHSE` or `CHAMBER`).
   - **`DCK` — Kick Sidechain Ducker:** Ducks bass & FX tails cleanly on each kick hit (`1.5 ms` attack / `123 ms` pump release) so the 808 kick cuts through.
   - **`DJF` — Master DJ Wash Filter & Bogaudio-Style Bus Limiter:** Bipolar analog SVF sweep (`LPF ← 50 FLAT → HPF`, auto-sweeping upward during `▼ DROP` mode) followed by a soft-knee peak limiter + Zavalishin/Bogaudio tape saturator with live OLED gain-reduction metering.
+  - **`FX CHAIN` — 4 Curated Signal Routings (`CONFIG` Row `1`):** Switch between `MASTER` (`DLY→VRB→DCK→DJF`), `PRE-FLT` (`DJF→DLY→VRB→DCK` filter sweeps into FX tails), `VRB>DLY` (`VRB→DLY→DCK→DJF` reverb into echo), and `PUMP>FX` (`DCK→DLY→VRB→DJF` sidechain dry bass only); `MASTER FX` dynamically reorders its 4 pedal cards to match.
 
 ### 2. Acid Sequencer, Random Generator & Classic ML-303 Presets
 - **Generative Random Engine:** Creates rhythmic 16–32 step basslines weighted toward 303 intervals across `5` scales (*Phrygian*, *Minor Pentatonic*, *Dorian*, *Whole-Half Diminished*, *Chromatic*) with non-destructive **density priority gating** and **Turing-style probability mutation** (`0–100%`).
@@ -114,10 +115,10 @@ Scrollable modal (`R: Select`, `L: Adjust`, `L-Click: Open FX / Reload Preset / 
 ## Architecture & Resource Budget (`Teensy 3.2`)
 
 - **Hardware Layer (`src/hal/`):** `mxmxmx/temps_utile-` DMA ADC, digital inputs, SPI0 `SH1106` DMA driver (hardened with `page_dma.complete()` flush guards), and `DAC0` output routines (retains existing `CAL1` EEPROM ADC/DAC calibration!).
-- **EEPROM Persistence (`src/acid_loop/acid_storage.cpp`):** Wear-leveled `PageStorage` (`'ACI5'`) saving all config + Master FX parameters + `32`-step user pattern with `2.5 s` deferred saves.
-- **Memory Footprint (`teensy31`, `v2.1.1`):**
-  - **RAM:** `44,348 / 65,536` bytes (**67.7%**, leaving `21,188` bytes free for stack; zero ISR heap allocation)
-  - **Flash:** `78,296 / 262,144` bytes (**29.9%**, `.hex` `78,308` bytes)
+- **EEPROM Persistence (`src/acid_loop/acid_storage.cpp`):** Wear-leveled `PageStorage` (`'ACI6'`) saving all config + Master FX parameters + `fx_routing` + `32`-step user pattern with `2.5 s` deferred saves.
+- **Memory Footprint (`teensy31`, `v2.2.0`):**
+  - **RAM:** `44,660 / 65,536` bytes (**68.1%**, leaving `20,876` bytes free for stack; zero ISR heap allocation)
+  - **Flash:** `78,992 / 262,144` bytes (**30.1%**, `.hex` `79,004` bytes)
 
 ```text
 acid-loop/

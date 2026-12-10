@@ -20,7 +20,8 @@ public:
                  uint8_t reverb_pct,
                  uint8_t reverb_mode,
                  uint8_t duck_pct,
-                 uint8_t dj_filter);
+                 uint8_t dj_filter,
+                 uint8_t fx_routing = FX_ROUTE_MASTER);
 
   void onKickTrigger();
   void setStepPeriodTicks(uint32_t step_ticks_33k);
@@ -35,6 +36,7 @@ public:
 private:
   int32_t stepTapeDelay16k(int32_t in_q15);
   int32_t stepReverb16k(int32_t in_q15);
+  int32_t applyDjFilter33k(int32_t mix, bool drop_active);
 
   // Params (0..100)
   uint8_t delay_pct_ = 28;
@@ -43,6 +45,7 @@ private:
   uint8_t reverb_mode_ = VERB_WAREHSE;
   uint8_t duck_pct_ = 45;
   uint8_t dj_filter_ = 50;
+  uint8_t fx_routing_ = FX_ROUTE_MASTER;
 
   // Tick interleaving for 16.666 kHz FX tank on odd 30us ticks
   uint8_t odd_toggle_ = 0;

@@ -93,6 +93,7 @@ void MasterFx::init() {
   reverb_mode_ = VERB_WAREHSE;
   duck_pct_ = 45;
   dj_filter_ = 50;
+  fx_routing_ = FX_ROUTE_MASTER;
 }
 
 void MasterFx::setParams(uint8_t delay_pct,
@@ -100,13 +101,15 @@ void MasterFx::setParams(uint8_t delay_pct,
                          uint8_t reverb_pct,
                          uint8_t reverb_mode,
                          uint8_t duck_pct,
-                         uint8_t dj_filter) {
+                         uint8_t dj_filter,
+                         uint8_t fx_routing) {
   delay_pct_ = (delay_pct > 100U) ? 100U : delay_pct;
   delay_div_ = (delay_div >= DLY_COUNT) ? DLY_3_16 : delay_div;
   reverb_pct_ = (reverb_pct > 100U) ? 100U : reverb_pct;
   reverb_mode_ = (reverb_mode >= VERB_COUNT) ? VERB_WAREHSE : reverb_mode;
   duck_pct_ = (duck_pct > 100U) ? 100U : duck_pct;
   dj_filter_ = (dj_filter > 100U) ? 100U : dj_filter;
+  fx_routing_ = (fx_routing >= FX_ROUTE_COUNT) ? FX_ROUTE_MASTER : fx_routing;
 }
 
 void MasterFx::onKickTrigger() {
@@ -217,6 +220,45 @@ int32_t FASTRUN MasterFx::stepReverb16k(int32_t in_q15) {
   return (wet * static_cast<int32_t>(reverb_pct_)) / 115;
 }
 
+int32_t FASTRUN MasterFx::applyDjFilter33k(int32_t mix, bool drop_active) {
+  // Master DJ Wash Filter (LPF < 48, FLAT 48..52, HPF > 52) + Drop Mode Riser Sweep
+  if (drop_active) {
+    if (drop_hpf_env_ < 420U) drop_hpf_env_ += 2U;
+  } else if (drop_hpf_env_ > 0U) {
+    drop_hpf_env_ = (drop_hpf_env_ > 16U) ? (drop_hpf_env_ - 16U) : 0U;
+  }
+
+  int32_t effective_dj = static_cast<int32_t>(dj_filter_);
+  if (drop_hpf_env_ > 0U) {
+    const int32_t drop_push = 52 + static_cast<int32_t>(drop_hpf_env_ >> 4);
+    if (drop_push > effective_dj) effective_dj = drop_push;
+  }
+
+  if (effective_dj < 48 || effective_dj > 52) {
+    int32_t f_q15;
+    const bool is_hpf = (effective_dj > 52);
+    if (is_hpf) {
+      const int32_t norm = effective_dj - 52;
+      f_q15 = 160 + ((norm * norm * 6) >> 1);
+    } else {
+      const int32_t norm = effective_dj;
+      f_q15 = 950 + (norm * norm * 10);
+    }
+    if (f_q15 > 24000) f_q15 = 24000;
+
+    constexpr int32_t kDampQ15 = 24576;
+    const int32_t notch = mix - ((dj_bp_ * kDampQ15) >> 15);
+    dj_lp_ = clipQ15(dj_lp_ + ((f_q15 * dj_bp_) >> 15));
+    const int32_t hp = notch - dj_lp_;
+    dj_bp_ = clipQ15(dj_bp_ + ((f_q15 * hp) >> 15));
+    return is_hpf ? clipQ15(hp) : dj_lp_;
+  }
+
+  dj_lp_ = mix;
+  dj_bp_ = 0;
+  return mix;
+}
+
 int32_t FASTRUN MasterFx::processIsr(int32_t bass_in, int32_t drums_in, bool drop_active) {
   // 1. Kick Sidechain Pump Envelope @ 33.333 kHz
   if (duck_attack_) {
@@ -234,61 +276,48 @@ int32_t FASTRUN MasterFx::processIsr(int32_t bass_in, int32_t drums_in, bool dro
   duck_env_8_ = static_cast<uint8_t>(sidechain_atten_q15 >> 7);
   const int32_t pump_gain_q15 = 32767 - sidechain_atten_q15;
 
-  // 2. Alternate FX Tank (Tape Delay + Mutable Reverb) on odd ticks (16.666 kHz)
+  // 2. Curated FX Chain Routing (16.666 kHz Delay/Verb tank interleaved on odd ticks)
   const bool run_fx_tank = ((odd_toggle_++ & 1U) != 0U);
+  const uint8_t route = fx_routing_;
+
+  int32_t bass_stage = bass_in;
+  if (route == FX_ROUTE_PRE_DJF) {
+    // Filter sweeps the 303 dry voice before feeding Delay -> Reverb -> Pump
+    bass_stage = applyDjFilter33k(bass_in, drop_active);
+  } else if (route == FX_ROUTE_DRY_PUMP) {
+    // Sidechain ducks dry bass before Delay -> Reverb so FX tails stay smooth
+    bass_stage = (bass_in * pump_gain_q15) >> 15;
+  }
+
   if (run_fx_tank) {
     prev_fx_wet_ = cur_fx_wet_;
-    // Send bass + subtle hi-hat shimmer to Dub Delay & Warehouse Reverb
-    const int32_t send = clipQ15(bass_in + (drums_in >> 2));
-    const int32_t dly_wet = stepTapeDelay16k(send);
-    const int32_t vrb_in = clipQ15(bass_in + (dly_wet >> 1) + (drums_in >> 3));
-    const int32_t vrb_wet = stepReverb16k(vrb_in);
-    cur_fx_wet_ = clipQ15(dly_wet + vrb_wet);
+    if (route == FX_ROUTE_VRB_DLY) {
+      // Reverb cloud feeds into Tempo-Synced Dub Tape Delay
+      const int32_t vrb_in = clipQ15(bass_stage + (drums_in >> 3));
+      const int32_t vrb_wet = stepReverb16k(vrb_in);
+      const int32_t dly_in = clipQ15(bass_stage + (vrb_wet >> 1) + (drums_in >> 2));
+      const int32_t dly_wet = stepTapeDelay16k(dly_in);
+      cur_fx_wet_ = clipQ15(vrb_wet + dly_wet);
+    } else {
+      // Dub Tape Delay feeds into Mutable Diffusion Reverb
+      const int32_t send = clipQ15(bass_stage + (drums_in >> 2));
+      const int32_t dly_wet = stepTapeDelay16k(send);
+      const int32_t vrb_in = clipQ15(bass_stage + (dly_wet >> 1) + (drums_in >> 3));
+      const int32_t vrb_wet = stepReverb16k(vrb_in);
+      cur_fx_wet_ = clipQ15(dly_wet + vrb_wet);
+    }
   }
-  // Linear hold-interpolation from 16.666 kHz FX bus to 33.333 kHz output
   const int32_t fx_wet = run_fx_tank ? cur_fx_wet_ : ((prev_fx_wet_ + cur_fx_wet_) >> 1);
 
-  // Apply kick sidechain ducking to Bass + FX tails, leaving Kick punch forward!
-  const int32_t ducked_bus = ((clipQ15(bass_in + fx_wet) * pump_gain_q15) >> 15);
-  int32_t mix = clipQ15(ducked_bus + drums_in);
-
-  // 3. Master DJ Wash Filter (LPF < 48, FLAT 48..52, HPF > 52) + Drop Mode Riser Sweep!
-  if (drop_active) {
-    if (drop_hpf_env_ < 420U) drop_hpf_env_ += 2U; // Smoothly sweeps HPF up during Drop
-  } else if (drop_hpf_env_ > 0U) {
-    drop_hpf_env_ = (drop_hpf_env_ > 16U) ? (drop_hpf_env_ - 16U) : 0U; // Snaps fast back to sub!
-  }
-
-  int32_t effective_dj = static_cast<int32_t>(dj_filter_);
-  if (drop_hpf_env_ > 0U) {
-    const int32_t drop_push = 52 + static_cast<int32_t>(drop_hpf_env_ >> 4); // up to ~78 HPF sweep
-    if (drop_push > effective_dj) effective_dj = drop_push;
-  }
-
-  if (effective_dj < 48 || effective_dj > 52) {
-    int32_t f_q15;
-    const bool is_hpf = (effective_dj > 52);
-    if (is_hpf) {
-      // HPF sweep from 30 Hz (step 53) -> ~2.6 kHz (step 100)
-      const int32_t norm = effective_dj - 52; // 1..48
-      f_q15 = 160 + ((norm * norm * 6) >> 1);
-    } else {
-      // LPF sweep from ~7 kHz (step 47) down to ~180 Hz (step 0)
-      const int32_t norm = effective_dj; // 0..47
-      f_q15 = 950 + (norm * norm * 10);
-    }
-    if (f_q15 > 24000) f_q15 = 24000;
-
-    constexpr int32_t kDampQ15 = 24576; // Warm musical Q (~0.75 * 2 = crisp DJ filter, zero whistle)
-    const int32_t notch = mix - ((dj_bp_ * kDampQ15) >> 15);
-    dj_lp_ = clipQ15(dj_lp_ + ((f_q15 * dj_bp_) >> 15));
-    const int32_t hp = notch - dj_lp_;
-    dj_bp_ = clipQ15(dj_bp_ + ((f_q15 * hp) >> 15));
-    mix = is_hpf ? clipQ15(hp) : dj_lp_;
+  int32_t mix;
+  if (route == FX_ROUTE_PRE_DJF) {
+    const int32_t ducked_bus = (clipQ15(bass_stage + fx_wet) * pump_gain_q15) >> 15;
+    mix = clipQ15(ducked_bus + drums_in);
+  } else if (route == FX_ROUTE_DRY_PUMP) {
+    mix = applyDjFilter33k(clipQ15(bass_stage + fx_wet + drums_in), drop_active);
   } else {
-    // Keep filter state warm and click-free when centered
-    dj_lp_ = mix;
-    dj_bp_ = 0;
+    const int32_t ducked_bus = (clipQ15(bass_stage + fx_wet) * pump_gain_q15) >> 15;
+    mix = applyDjFilter33k(clipQ15(ducked_bus + drums_in), drop_active);
   }
 
   // 4. Bogaudio Lmtr/Saturator-inspired Peak Limiter & Tape Bus Glue

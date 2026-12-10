@@ -6,7 +6,7 @@
 namespace acid_loop {
 
 struct AcidPersistData {
-  static constexpr uint32_t FOURCC = 0x41434935UL; // 'ACI5'
+  static constexpr uint32_t FOURCC = 0x41434936UL; // 'ACI6'
   AcidConfig config;
   AcidStep pattern[32];
 };

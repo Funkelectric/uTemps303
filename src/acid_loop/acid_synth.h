@@ -67,7 +67,8 @@ public:
                    uint8_t reverb_pct,
                    uint8_t reverb_mode,
                    uint8_t duck_pct,
-                   uint8_t dj_filter);
+                   uint8_t dj_filter,
+                   uint8_t fx_routing = FX_ROUTE_MASTER);
   void setStepPeriodTicks(uint32_t step_ticks_33k);
 
   // Generates one 12-bit DAC sample at kAudioIsrFreq (33.333 kHz)

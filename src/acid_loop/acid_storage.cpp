@@ -41,6 +41,7 @@ AcidConfig AcidStorage::defaultConfig() {
   cfg.fx_reverb_mode = VERB_WAREHSE;
   cfg.fx_duck = 45;
   cfg.fx_dj_filter = 50;
+  cfg.fx_routing = FX_ROUTE_MASTER;
   return cfg;
 }
 
