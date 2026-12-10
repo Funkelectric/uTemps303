@@ -16,6 +16,20 @@ public:
                  const char *value_str = nullptr);
   void showBadgeToast(const char *label, const char *status);
 
+  // Live (visu) encoder mapping: SEQ = Mutate/Density, FLT = Cutoff/Reso
+  enum LiveEditMode : uint8_t {
+    LIVE_SEQ = 0,
+    LIVE_FLT = 1
+  };
+  bool isFilterLive() const { return live_mode_ == LIVE_FLT; }
+  uint8_t getLiveMode() const { return live_mode_; }
+  void setLiveMode(uint8_t mode) {
+    live_mode_ = (mode == LIVE_FLT) ? LIVE_FLT : LIVE_SEQ;
+  }
+  void toggleLiveMode() {
+    live_mode_ = (live_mode_ == LIVE_FLT) ? LIVE_SEQ : LIVE_FLT;
+  }
+
   bool isConfigOpen() const { return config_open_; }
   void setConfigOpen(bool open) {
     config_open_ = open;
@@ -70,6 +84,7 @@ private:
   uint8_t config_scroll_ = 0;
   bool fx_rack_open_ = false;
   uint8_t fx_cursor_ = 0; // 0: DLY, 1: VRB, 2: DCK, 3: DJF
+  uint8_t live_mode_ = LIVE_SEQ; // Visu encoder page: SEQ (Mut/Den) vs FLT (Cut/Res)
   bool dump_requested_ = false;
 
   // Toast HUD state

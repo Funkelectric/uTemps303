@@ -92,6 +92,7 @@ static volatile bool s_btn_up_long = false;
 static volatile bool s_btn_l_click = false;
 static volatile bool s_btn_l_long = false;
 static volatile bool s_btn_r_click = false;
+static volatile bool s_btn_r_long = false;
 static volatile bool s_drop_held = false;
 static volatile bool s_drop_changed = false;
 
@@ -102,6 +103,10 @@ static bool s_up_long_fired = false;
 static uint32_t s_l_press_ms = 0;
 static bool s_l_holding = false;
 static bool s_l_long_fired = false;
+
+static uint32_t s_r_press_ms = 0;
+static bool s_r_holding = false;
+static bool s_r_long_fired = false;
 
 static volatile uint8_t s_hal_div = 0;
 
@@ -168,7 +173,8 @@ static void FASTRUN ui_timer_isr() {
     s_drop_changed = true;
   }
 
-  // Left & Right encoder clicks (Hold Left 450 ms toggles Master FX Rack)
+  // Left encoder click (Hold Left 450 ms toggles Master FX Rack)
+  // Right encoder click (Hold Right 450 ms toggles Filter-Live mode in visu)
   if (btn_enc_l.just_pressed()) {
     s_l_holding = true;
     s_l_long_fired = false;
@@ -184,8 +190,20 @@ static void FASTRUN ui_timer_isr() {
     }
     s_l_holding = false;
   }
-  if (btn_enc_r.released()) {
-    s_btn_r_click = true;
+  if (btn_enc_r.just_pressed()) {
+    s_r_holding = true;
+    s_r_long_fired = false;
+    s_r_press_ms = now;
+  } else if (s_r_holding && btn_enc_r.pressed() && !s_r_long_fired) {
+    if (now - s_r_press_ms >= 450UL) {
+      s_r_long_fired = true;
+      s_btn_r_long = true;
+    }
+  } else if (btn_enc_r.released()) {
+    if (s_r_holding && !s_r_long_fired) {
+      s_btn_r_click = true;
+    }
+    s_r_holding = false;
   }
 
   // Encoder turns
@@ -219,6 +237,8 @@ static void handle_serial_cmd() {
       g_ui.setFxRackOpen(false);
     } else if (c == 'F') {
       g_ui.setFxRackOpen(true);
+    } else if (c == 'C') {
+      g_ui.toggleLiveMode();
     } else if (c == 'B') {
       g_ui.showToast("MUTATE", 65, 0, 100);
     } else if (c == 'X') {
@@ -242,6 +262,7 @@ static void handle_inputs() {
   const bool l_click = s_btn_l_click;
   const bool l_long = s_btn_l_long;
   const bool r_click = s_btn_r_click;
+  const bool r_long = s_btn_r_long;
   const bool drop_chg = s_drop_changed;
   const bool drop_held = s_drop_held;
 
@@ -252,6 +273,7 @@ static void handle_inputs() {
   s_btn_l_click = false;
   s_btn_l_long = false;
   s_btn_r_click = false;
+  s_btn_r_long = false;
   s_drop_changed = false;
   __enable_irq();
 
@@ -289,6 +311,15 @@ static void handle_inputs() {
     }
   }
 
+  if (r_long) {
+    // Hold Right 450 ms in visu toggles SEQ (Mut/Den) <-> FLT (Cut/Res) live page.
+    // Inside Config / FX Rack it is ignored so Right always stays scroll/select there.
+    if (!g_ui.isConfigOpen() && !g_ui.isFxRackOpen()) {
+      g_ui.toggleLiveMode();
+      g_ui.showBadgeToast("LIVE", g_ui.isFilterLive() ? "FILTER" : "SEQ");
+    }
+  }
+
   if (r_click) {
     const bool was_modal = g_ui.isConfigOpen() || g_ui.isFxRackOpen();
     g_ui.toggleConfigOverlay();
@@ -322,17 +353,37 @@ static void handle_inputs() {
       g_storage.markDirty();
     }
   } else {
-    if (dl != 0) {
-      g_engine.adjustMutate(dl);
-      const acid_loop::AcidConfig cfg = g_engine.getConfig();
-      g_ui.showToast("MUTATE", cfg.mutate_prob, 0, 100);
-      g_storage.markDirty();
-    }
-    if (dr != 0) {
-      g_engine.adjustDensity(dr);
-      const acid_loop::AcidConfig cfg = g_engine.getConfig();
-      g_ui.showToast("DENSITY", cfg.density_pct, 0, 100);
-      g_storage.markDirty();
+    // Visu live pages:
+    //  - SEQ (default): L = Mutate, R = Density
+    //  - FLT (Hold Right 450 ms, badge "FLT" top-left): L = Cutoff, R = Reso
+    //  - Momentary: holding ▼ DROP always sweeps Cut/Res even in SEQ mode.
+    const bool filter_live = g_ui.isFilterLive() || drop_held;
+    if (filter_live) {
+      if (dl != 0) {
+        g_engine.adjustCutoff(dl);
+        const acid_loop::AcidConfig cfg = g_engine.getConfig();
+        g_ui.showToast("CUTOFF", cfg.synth_cutoff, 10, 100);
+        g_storage.markDirty();
+      }
+      if (dr != 0) {
+        g_engine.adjustReso(dr);
+        const acid_loop::AcidConfig cfg = g_engine.getConfig();
+        g_ui.showToast("RESO", cfg.synth_reso, 10, 95);
+        g_storage.markDirty();
+      }
+    } else {
+      if (dl != 0) {
+        g_engine.adjustMutate(dl);
+        const acid_loop::AcidConfig cfg = g_engine.getConfig();
+        g_ui.showToast("MUTATE", cfg.mutate_prob, 0, 100);
+        g_storage.markDirty();
+      }
+      if (dr != 0) {
+        g_engine.adjustDensity(dr);
+        const acid_loop::AcidConfig cfg = g_engine.getConfig();
+        g_ui.showToast("DENSITY", cfg.density_pct, 0, 100);
+        g_storage.markDirty();
+      }
     }
     if (l_click) {
       g_engine.toggleKickMute();

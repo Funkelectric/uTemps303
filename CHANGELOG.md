@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.3.0] — 2026-12-11
+
+**Memory (`teensy31`):** `44,788 / 65,536 B` RAM (**68.3%**) · `79,576 / 262,144 B` Flash (**30.4%**)
+
+### Added
+- **Visu Filter-Live Page (`SEQ ↔ FLT`, `src/main.cpp`, `src/acid_loop/ui_oled.h/.cpp`, `src/acid_loop/acid_engine.h/.cpp`):**
+  - Hold **Right Encoder `450 ms`** in visu toggles `SEQ` (`L = MUTATE`, `R = DENSITY`) ↔ `FLT` (`L = CUTOFF 10–100%`, `R = RESO 10–95%`) with `CUTOFF` / `RESO` toast bars and persistent inverted `FLT` badge top-left.
+  - Holding **`▼ DROP` + turning encoders** momentarily sweeps `CUTOFF` / `RESO` even in `SEQ` mode (classic acid scream + quantized Step-1 snap-back on release).
+  - `Left Click` (Kick mute) and `Right Click` (Config) preserved in both pages; new `AcidEngine::adjustCutoff()` / `adjustReso()` (`±2%` per detent) with ISR-safe `synth_.setSynthParams()` and `2.5 s` EEPROM autosave.
+  - Serial test hook: `C` toggles Filter-Live mode.
+  - Documented in `README.md` Controls table + new `Visu Live Pages` section.
+
+### Fixed
+- **Linux case-sensitive build (`src/hal/TU_outputs.cpp`):** `#include <spififo.h>` → `#include <SPIFIFO.h>` to match `framework-arduinoteensy` (`SPIFIFO.h`); fixes `pio run` on case-sensitive filesystems, no behavior change on macOS.
+
+---
+
 ## [2.2.0] — 2026-12-10
 
 **Memory (`teensy31`):** `44,660 / 65,536 B` RAM (**68.1%**) · `78,992 / 262,144 B` Flash (**30.1%**)

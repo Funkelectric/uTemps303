@@ -84,9 +84,9 @@ Full `128×64` real-time rendering in `loop()` (`~60 FPS`) with a `2 px` bottom 
 | Control | Short Action | Turn / Hold Action |
 | :--- | :--- | :--- |
 | **`▲` (Top-Left)** | Regenerate unlocked pattern steps | **Hold 1s:** Lock / Freeze pattern (`0%` mutate) |
-| **`▼` (Top-Right)** | **Momentary `DROP` Mode** (`+12 st`, accent+slide, kick mute) | Release queues quantized **Step 1** snap-back |
-| **Left Encoder** | **Click:** Kick Mute *(Live)* · Action *(Config)* · Cycle Sub-Mode / Kill Filter *(FX Rack)* | **Turn:** Mutate (`0–100%`) *(Live)* / Value *(Config/FX)* · **Hold 450 ms:** **Open / Exit Master FX Rack** |
-| **Right Encoder** | **Click:** Open / Close **Config Overlay** *(or Exit FX Rack)* | **Turn:** Note Density (`0–100%`) *(Live)* · Scroll Item / FX Pedal *(Config/FX)* |
+| **`▼` (Top-Right)** | **Momentary `DROP` Mode** (`+12 st`, accent+slide, kick mute) | Release queues quantized **Step 1** snap-back · **Hold + Turn encoders:** sweep `CUTOFF` / `RESO` live |
+| **Left Encoder** | **Click:** Kick Mute *(Live)* · Action *(Config)* · Cycle Sub-Mode / Kill Filter *(FX Rack)* | **Turn:** Mutate (`0–100%`) *(SEQ Live)* / `CUTOFF` (`10–100%`) *(FLT Live / DROP-held)* / Value *(Config/FX)* · **Hold 450 ms:** **Open / Exit Master FX Rack** |
+| **Right Encoder** | **Click:** Open / Close **Config Overlay** *(or Exit FX Rack)* | **Turn:** Note Density (`0–100%`) *(SEQ Live)* / `RESO` (`10–95%`) *(FLT Live / DROP-held)* · Scroll Item / FX Pedal *(Config/FX)* · **Hold 450 ms (Visu):** Toggle `SEQ ↔ FLT` live page (`FLT` badge top-left) |
 
 ### Master FX Rack (`Hold Left Click 450 ms` or `Config -> FX RACK`)
 Graphical `4`-pedal studio view (`Right Turn`: select `DLY` / `VRB` / `DCK` / `DJF` · `Left Turn`: sweep level · `Short Left Click`: cycle `3/16 ↔ 1/8 ↔ 1/4` Delay sync, toggle `WRHSE ↔ CHMBR` Reverb, cycle Duck `0/45/85%`, or **Snap DJ Filter back to `FLAT`** · live `LIMIT` GR meter on right).
@@ -94,6 +94,11 @@ Graphical `4`-pedal studio view (`Right Turn`: select `DLY` / `VRB` / `DCK` / `D
 ### Config Menu (`Right Click`)
 Scrollable modal (`R: Select`, `L: Adjust`, `L-Click: Open FX / Reload Preset / Toggle`):
 `FX RACK` (`[OPEN]`) · `THEME` (`RAVER` / `HIGHWAY` / `ORBITAL` / `CLUB`) · `PRESET` (`RANDOM GEN` + `7` classics) · `SCALE` · `ROOT` (`C`–`B`) · `STEPS` (`1–32`) · `SWING` (`50–70%`) · `GLIDE` (`5–250 ms`) · `BPM` (`60–200`) · `SYNC` (`AUTO` / `EXT TR1` / `INTERNAL` / `PAUSED`) · `WAVE` (`SAW` / `SQUARE`) · `CUTOFF` (`10–100%`) · `RESO` (`10–95%`) · `DRIVE` (`0–100%`)
+
+### Visu Live Pages (no menu dive for filter sweeps)
+- **`SEQ` (default):** `Left Turn` = `MUTATE`, `Right Turn` = `DENSITY` + toast bars. `Left Click` still toggles `4/4 KICK`.
+- **`FLT` (Hold Right 450 ms):** `Left Turn` = `CUTOFF 10–100%`, `Right Turn` = `RESO 10–95%` + toast bars. Inverted `FLT` badge stays top-left so you always know the page. Hold Right again to go back to `SEQ`.
+- **Momentary `DROP + Turn`:** holding `▼` while turning encoders always sweeps `CUTOFF` / `RESO` even in `SEQ` mode — classic hands-on acid: hold drop for `+12st` scream + sweep filter, release for quantized Step-1 snap-back.
 
 ### Eurorack I/O & Hardware Pinout (`TU_gpio.h`)
 | Panel Jack / Peripheral | Teensy 3.2 Pin | Function in ACID-LOOP |
@@ -116,9 +121,9 @@ Scrollable modal (`R: Select`, `L: Adjust`, `L-Click: Open FX / Reload Preset / 
 
 - **Hardware Layer (`src/hal/`):** `mxmxmx/temps_utile-` DMA ADC, digital inputs, SPI0 `SH1106` DMA driver (hardened with `page_dma.complete()` flush guards), and `DAC0` output routines (retains existing `CAL1` EEPROM ADC/DAC calibration!).
 - **EEPROM Persistence (`src/acid_loop/acid_storage.cpp`):** Wear-leveled `PageStorage` (`'ACI6'`) saving all config + Master FX parameters + `fx_routing` + `32`-step user pattern with `2.5 s` deferred saves.
-- **Memory Footprint (`teensy31`, `v2.2.0`):**
-  - **RAM:** `44,660 / 65,536` bytes (**68.1%**, leaving `20,876` bytes free for stack; zero ISR heap allocation)
-  - **Flash:** `78,992 / 262,144` bytes (**30.1%**, `.hex` `79,004` bytes)
+- **Memory Footprint (`teensy31`, `v2.3.0`):**
+  - **RAM:** `44,788 / 65,536` bytes (**68.3%**, leaving `20,748` bytes free for stack; zero ISR heap allocation)
+  - **Flash:** `79,576 / 262,144` bytes (**30.4%**)
 
 ```text
 acid-loop/

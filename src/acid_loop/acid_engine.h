@@ -22,6 +22,8 @@ public:
   void setDropHeld(bool held);
   void adjustMutate(int16_t delta);
   void adjustDensity(int16_t delta);
+  void adjustCutoff(int16_t delta);
+  void adjustReso(int16_t delta);
   void toggleKickMute();
 
   void setConfig(const AcidConfig &cfg);

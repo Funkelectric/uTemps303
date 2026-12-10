@@ -284,6 +284,22 @@ void AcidEngine::adjustDensity(int16_t delta) {
   __enable_irq();
 }
 
+void AcidEngine::adjustCutoff(int16_t delta) {
+  __disable_irq();
+  const int32_t v = clampInt(static_cast<int32_t>(config_.synth_cutoff) + static_cast<int32_t>(delta) * 2, 10, 100);
+  config_.synth_cutoff = static_cast<uint8_t>(v);
+  synth_.setSynthParams(config_.synth_wave, config_.synth_cutoff, config_.synth_reso, config_.synth_drive);
+  __enable_irq();
+}
+
+void AcidEngine::adjustReso(int16_t delta) {
+  __disable_irq();
+  const int32_t v = clampInt(static_cast<int32_t>(config_.synth_reso) + static_cast<int32_t>(delta) * 2, 10, 95);
+  config_.synth_reso = static_cast<uint8_t>(v);
+  synth_.setSynthParams(config_.synth_wave, config_.synth_cutoff, config_.synth_reso, config_.synth_drive);
+  __enable_irq();
+}
+
 void AcidEngine::toggleKickMute() {
   __disable_irq();
   config_.kick_muted = config_.kick_muted ? 0 : 1;

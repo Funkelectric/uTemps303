@@ -208,6 +208,11 @@ void UiOled::init(AcidEngine *engine) {
   engine_ = engine;
   last_frame_ms_ = millis();
   config_open_ = false;
+  fx_rack_open_ = false;
+  config_cursor_ = 0;
+  config_scroll_ = 0;
+  fx_cursor_ = 0;
+  live_mode_ = LIVE_SEQ;
   toast_active_ = false;
   dump_requested_ = false;
   speed_q8_ = 256;
@@ -295,7 +300,7 @@ void UiOled::renderBootSplash(bool capture_serial) {
       for (int16_t dx = 12; dx <= 116; dx += 3) {
         putPixelClipped(fb, dx, 50);
       }
-      const char *ver_txt = "v2.2.0";
+      const char *ver_txt = "v2.3.0";
       const char *hw_txt = "uTEMPS 303";
       const int16_t vw = 6 * 6;
       const int16_t hw = 10 * 6;
@@ -1349,6 +1354,12 @@ void UiOled::renderFrame() {
 
     drawStepPlayhead(snap, fb);
     drawFloatingToast(now_ms, fb);
+    if (live_mode_ == LIVE_FLT) {
+      // Persistent Filter-Live badge (top-left) so SEQ vs CUT/RES page is always visible
+      graphics.clearRect(0, 0, 24, 10);
+      graphics.drawStr(2, 1, "FLT");
+      graphics.invertRect(0, 0, 22, 10);
+    }
   }
 
   if (snap.drop_active) {
