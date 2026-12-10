@@ -27,6 +27,8 @@ public:
   }
 
   void Update() {
+    if (display_driver::IsBusy())
+      return;
     uint_fast8_t page = current_page_index_;
     if (page < display_driver::kNumPages) {
       const uint8_t *data = current_page_data_;
@@ -37,7 +39,8 @@ public:
   }
 
   bool Flush() {
-    display_driver::Flush();
+    if (!display_driver::Flush())
+      return false;
     if (current_page_index_ < display_driver::kNumPages) {
       return false;
     } else {

@@ -1297,29 +1297,28 @@ void UiOled::renderFrame() {
   uint8_t *fb = display::frame_buffer.writeable_frame();
   graphics.Begin(fb, true);
 
-  switch (cfg.theme) {
-    case THEME_CYBER_HIGHWAY:
-      drawThemeCyberHighway(snap);
-      break;
-    case THEME_ORBITAL_PULSE:
-      drawThemeOrbitalPulse(snap);
-      break;
-    case THEME_CLUB_STAGE:
-      drawThemeClubStage(snap, fb);
-      break;
-    case THEME_MELTING_RAVER:
-    default:
-      drawThemeMeltingRaver(snap, fb);
-      break;
-  }
-
-  drawStepPlayhead(snap, fb);
-
   if (fx_rack_open_) {
     drawFxRack(snap, fb);
   } else if (config_open_) {
     drawConfigOverlay(snap, fb);
   } else {
+    switch (cfg.theme) {
+      case THEME_CYBER_HIGHWAY:
+        drawThemeCyberHighway(snap);
+        break;
+      case THEME_ORBITAL_PULSE:
+        drawThemeOrbitalPulse(snap);
+        break;
+      case THEME_CLUB_STAGE:
+        drawThemeClubStage(snap, fb);
+        break;
+      case THEME_MELTING_RAVER:
+      default:
+        drawThemeMeltingRaver(snap, fb);
+        break;
+    }
+
+    drawStepPlayhead(snap, fb);
     drawFloatingToast(now_ms, fb);
   }
 

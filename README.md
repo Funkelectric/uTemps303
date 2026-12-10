@@ -38,7 +38,7 @@ Live `128×64` framebuffer captures directly from the running **Teensy 3.2** fir
 ## Key Features
 
 ### 1. Standalone Acid & 808 Audio Engine (`Out 4` @ `33.333 kHz`)
-All synthesis runs in pure fixed-point DSP inside a deterministic **`30 µs` (`33.333 kHz`) audio timer ISR**, while SPI OLED DMA transfers stay safely interleaved on even ticks (`60 µs` / `16.666 kHz`) so display flushing never aliases or starves audio:
+All synthesis runs in pure fixed-point DSP inside a deterministic **`30 µs` (`33.333 kHz`) audio timer ISR**, while SPI OLED DMA transfers stay safely interleaved every 4th tick (`120 µs` / `8.333 kHz` page rate with DMA completion guards) and `ADC0` DMA runs every 2nd tick (`60 µs` / `16.666 kHz`) so display flushing never aliases, cuts off mid-page, or starves audio:
 - **Mutable Braids-Inspired 303 Voice (`src/acid_loop/acid_synth.cpp`):**
   - `32-bit` phase accumulator with **PolyBLEP** (`ThisBlepSample` / `NextBlepSample`) anti-aliased **Sawtooth** and **Square** waveforms plus a `-12 st` **Sub-Oscillator** for low-end club weight.
   - Pre/post asymmetric **diode clipping overdrive** (`DRIVE 0–100%`).
@@ -49,7 +49,7 @@ All synthesis runs in pure fixed-point DSP inside a deterministic **`30 µs` (`3
 - **Mutable Peaks 808 Metallic `HighHat`:**
   - `6` inharmonic square oscillators (`phase_[0..5]` scaled cleanly for `33.333 kHz`) routed through a **2× oversampled bandpass `PeaksSvf`**, half-wave diode rectifier, snappy VCA envelope, and **2× oversampled highpass `PeaksSvf`** coloration.
 - **Dedicated Master FX Rack (`src/acid_loop/master_fx.h/.cpp`):**
-  - Interleaved on odd `30 µs` ticks (`16.666 kHz` FX tank) for balanced CPU headroom alongside even-tick SPI OLED DMA (`26 KB` total delay/verb RAM, zero ISR allocations):
+  - Interleaved on odd `30 µs` ticks (`16.666 kHz` FX tank) for balanced CPU headroom alongside `120 µs` SPI OLED DMA (`26 KB` total delay/verb RAM, zero ISR allocations):
   - **`DLY` — Tempo-Synced Dub Tape Delay:** `8,192`-sample interpolated ring (`16 KB`), `3/16` dotted / `1/8` / `1/4` clock-synced taps, BBD low-pass warmth, and soft-clipped feedback.
   - **`VRB` — Mutable-Inspired Dattorro Diffusion Reverb:** Compact `5,120`-sample Griesinger topology (`~10 KB`, `4` input allpasses + twin LFO-modulated `2AP+Delay` feedback loops with high-frequency damping; `WAREHSE` or `CHAMBER`).
   - **`DCK` — Kick Sidechain Ducker:** Ducks bass & FX tails cleanly on each kick hit (`1.5 ms` attack / `123 ms` pump release) so the 808 kick cuts through.
@@ -113,11 +113,11 @@ Scrollable modal (`R: Select`, `L: Adjust`, `L-Click: Open FX / Reload Preset / 
 
 ## Architecture & Resource Budget (`Teensy 3.2`)
 
-- **Intact Hardware Layer (`src/hal/`):** Original `mxmxmx/temps_utile-` DMA ADC, digital inputs, SPI0 `SH1106` DMA driver, and `DAC0` output routines left unmodified (retains existing `CAL1` EEPROM ADC/DAC calibration!).
+- **Hardware Layer (`src/hal/`):** `mxmxmx/temps_utile-` DMA ADC, digital inputs, SPI0 `SH1106` DMA driver (hardened with `page_dma.complete()` flush guards), and `DAC0` output routines (retains existing `CAL1` EEPROM ADC/DAC calibration!).
 - **EEPROM Persistence (`src/acid_loop/acid_storage.cpp`):** Wear-leveled `PageStorage` (`'ACI5'`) saving all config + Master FX parameters + `32`-step user pattern with `2.5 s` deferred saves.
-- **Memory Footprint (`teensy31`, `v2.1.0`):**
-  - **RAM:** `44,316 / 65,536` bytes (**67.6%**, leaving `21,220` bytes free for stack; zero ISR heap allocation)
-  - **Flash:** `78,200 / 262,144` bytes (**29.8%**, `.hex` `78,212` bytes)
+- **Memory Footprint (`teensy31`, `v2.1.1`):**
+  - **RAM:** `44,348 / 65,536` bytes (**67.7%**, leaving `21,188` bytes free for stack; zero ISR heap allocation)
+  - **Flash:** `78,296 / 262,144` bytes (**29.9%**, `.hex` `78,308` bytes)
 
 ```text
 acid-loop/
@@ -135,8 +135,8 @@ acid-loop/
 ├── docs/
 │   └── screenshots/                # Live hardware SH1106 OLED framebuffer PNG captures
 └── src/
-    ├── main.cpp                    # 33.333 kHz audio ISR / 16.666 kHz OLED scheduler & USB tools
-    ├── hal/                        # Intact mxmxmx/temps_utile- HAL & SH1106 weegfx driver
+    ├── main.cpp                    # 33.333 kHz audio ISR / 8.333 kHz OLED DMA scheduler & USB tools
+    ├── hal/                        # mxmxmx/temps_utile- HAL & SH1106 weegfx driver (DMA guarded)
     └── acid_loop/
         ├── acid_types.h            # Sync modes, FX structs, visual themes & snapshot structs
         ├── acid_presets.h          # 7 ML-303 pattern charts (8/10/16/32 steps)

@@ -34,7 +34,8 @@ struct SH1106_128x64_Driver {
 
   static void Init();
   static void Clear();
-  static void Flush();
+  static bool Flush();
+  static bool IsBusy();
   static void SendPage(uint_fast8_t index, const uint8_t *data);
   static void SPI_send(void *bufr, size_t n);
 

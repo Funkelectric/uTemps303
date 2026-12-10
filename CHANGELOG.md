@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.1.1] — 2026-12-10
+
+**Memory (`teensy31`):** `44,348 / 65,536 B` RAM (**67.7%**) · `78,296 / 262,144 B` Flash (**29.9%**)
+
+### Fixed
+- **SH1106 SPI DMA Page Cutoff & Visualizer Bleed-Through (`src/hal/src/SH1106_128x64_driver.h/.cpp`, `src/hal/src/page_display_driver.h`, `src/main.cpp`):**
+  - Added `IsBusy()` and `page_dma.complete()` checks in `SH1106_128x64_Driver::Flush()` and `PagedDisplayDriver::Update()` so `OLED_CS` is never deasserted mid-page before all `128` columns finish transferring.
+  - Spaced `display::Flush()` / `display::Update()` in `core_timer_isr()` to every 4th `30 µs` tick (`120 µs` / `8.333 kHz` page rate, `>1,000 FPS` full-display refresh) while keeping `TU::ADC::Scan_DMA()` at `60 µs` (`16.666 kHz`), eliminating right-edge stale visualizer pixels inside `CONFIG` and `MASTER FX`.
+  - Fixed `memset(empty_page, 0, sizeof(empty_page))` in `SH1106_128x64_Driver::Clear()`.
+- **Overlay Framebuffer Isolation (`src/acid_loop/ui_oled.cpp`):**
+  - Updated `UiOled::renderFrame()` to skip visualizer theme and playhead rendering whenever `fx_rack_open_` or `config_open_` is active.
+
+---
+
 ## [2.1.0] — 2026-12-10
 
 **Memory (`teensy31`):** `44,316 / 65,536 B` RAM (**67.6%**) · `78,200 / 262,144 B` Flash (**29.8%**)

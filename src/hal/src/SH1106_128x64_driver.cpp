@@ -33,6 +33,7 @@
 #ifdef DMA_PAGE_TRANSFER
 #include <DMAChannel.h>
 static DMAChannel page_dma;
+static volatile bool dma_active = false;
 #endif
 #ifndef SPI_SR_RXCTR
 #define SPI_SR_RXCTR 0XF0
@@ -116,23 +117,36 @@ void SH1106_128x64_Driver::Init() {
 }
 
 /*static*/
-void SH1106_128x64_Driver::Flush() {
+bool SH1106_128x64_Driver::IsBusy() {
 #ifdef DMA_PAGE_TRANSFER
-  // Assume DMA transfer has completed, else we're doomed
+  return dma_active && !page_dma.complete();
+#else
+  return false;
+#endif
+}
+
+/*static*/
+bool SH1106_128x64_Driver::Flush() {
+#ifdef DMA_PAGE_TRANSFER
+  if (dma_active && !page_dma.complete()) {
+    return false;
+  }
   digitalWriteFast(OLED_CS, OLED_CS_INACTIVE); // U8G_ESC_CS(0)
   page_dma.clearComplete();
   page_dma.disable();
+  dma_active = false;
   // DmaSpi.h::post_finishCurrentTransfer_impl
   SPI0_RSER = 0;
   SPI0_SR = 0xFF0F0000;
 #endif
+  return true;
 }
 
 static uint8_t empty_page[SH1106_128x64_Driver::kPageSize];
 
 /*static*/
 void SH1106_128x64_Driver::Clear() {
-  memset(empty_page, 0, sizeof(kPageSize));
+  memset(empty_page, 0, sizeof(empty_page));
 
   SH1106_data_start_seq[2] = 0xb0 | 0;
   digitalWriteFast(OLED_DC, LOW);
@@ -164,6 +178,7 @@ void SH1106_128x64_Driver::SendPage(uint_fast8_t index, const uint8_t *data) {
   SPI0_RSER = SPI_RSER_RFDF_RE | SPI_RSER_RFDF_DIRS | SPI_RSER_TFFF_RE | SPI_RSER_TFFF_DIRS;
 
   page_dma.sourceBuffer(data, kPageSize);
+  dma_active = true;
   page_dma.enable(); // go
 #else
   SPI_send(data, kPageSize);

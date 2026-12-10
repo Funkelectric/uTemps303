@@ -106,11 +106,15 @@ static bool s_l_long_fired = false;
 static volatile uint8_t s_hal_div = 0;
 
 static void FASTRUN core_timer_isr() {
-  const bool hal_tick = ((s_hal_div++ & 1U) == 0U);
+  const uint8_t div = s_hal_div++;
+  const bool hal_tick = ((div & 1U) == 0U);
+  const bool oled_tick = ((div & 3U) == 0U);
 
-  // Preserve 60 us (16.666 kHz) spacing between 30 MHz SPI OLED DMA page transfers
-  if (hal_tick) {
+  // Give 30 MHz SPI OLED DMA page transfers 120 us (8.333 kHz) so every 128-byte page finishes cleanly
+  if (oled_tick) {
     display::Flush();
+  }
+  if (hal_tick) {
     TU::ADC::Scan_DMA();
   }
 
@@ -122,7 +126,7 @@ static void FASTRUN core_timer_isr() {
 
   TU::OUTPUTS::Update();
 
-  if (hal_tick) {
+  if (oled_tick) {
     display::Update();
   }
   ++TU::CORE::ticks;
