@@ -279,7 +279,7 @@ void UiOled::renderBootSplash(bool capture_serial) {
       for (int16_t dx = 12; dx <= 116; dx += 3) {
         putPixelClipped(fb, dx, 50);
       }
-      const char *ver_txt = "v2.1.0";
+      const char *ver_txt = "v2.1.1";
       const char *hw_txt = "uTEMPS 303";
       const int16_t vw = 6 * 6;
       const int16_t hw = 10 * 6;
